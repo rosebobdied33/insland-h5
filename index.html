@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>INSLAND 玩家人格测试</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(180deg, #170f29 0%, #0f0b1b 100%);
+      color: #fff;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .wrap {
+      max-width: 560px;
+      margin: 0 auto;
+    }
+    .card {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 20px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 32px;
+      line-height: 1.2;
+    }
+    .sub {
+      color: rgba(255,255,255,0.75);
+      line-height: 1.7;
+      font-size: 14px;
+    }
+    .progress {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .bar {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.12);
+    }
+    .bar.active {
+      background: linear-gradient(90deg, #ff4fd8, #8b5cf6, #42d7ff);
+    }
+    .question {
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.4;
+      margin-bottom: 16px;
+    }
+    .option {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+      text-align: left;
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .option:hover {
+      background: rgba(255,255,255,0.14);
+    }
+    .btn {
+      border: none;
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      background: linear-gradient(90deg, #ff4fd8, #8b5cf6, #42d7ff);
+      color: #0f0b1b;
+    }
+    .hidden { display: none; }
+    .result-title {
+      font-size: 28px;
+      font-weight: 800;
+      margin-bottom: 10px;
+    }
+    .result-en {
+      color: #56f39a;
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+    .result-copy {
+      color: rgba(255,255,255,0.8);
+      line-height: 1.8;
+      font-size: 15px;
+    }
+    @media (max-width: 480px) {
+      body { padding: 16px; }
+      h1 { font-size: 28px; }
+      .question { font-size: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>你是几号玩家？</h1>
+      <div class="sub">测试专用极简版 H5。这个版本不依赖外部资源，只保留最基础的题目、按钮和结果逻辑，用来排查是不是原文件兼容问题。</div>
+    </div>
+
+    <div class="card" id="startView">
+      <div class="sub" style="margin-bottom:16px;">点击开始，进入玩家人格测试。</div>
+      <button class="btn" onclick="startTest()">开始测试</button>
+    </div>
+
+    <div class="card hidden" id="questionView">
+      <div class="progress" id="progress"></div>
+      <div class="question" id="questionText"></div>
+      <div id="optionsWrap"></div>
+    </div>
+
+    <div class="card hidden" id="resultView">
+      <div class="result-title" id="resultName"></div>
+      <div class="result-en" id="resultEn"></div>
+      <div class="result-copy" id="resultCopy"></div>
+      <div style="margin-top:18px;">
+        <button class="btn" onclick="restartTest()">再测一次</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const questions = [
+      {
+        title: "你来这里第一件事？",
+        options: [
+          { key: "A", label: "喝一杯" },
+          { key: "B", label: "去舞池" },
+          { key: "C", label: "找朋友" }
+        ]
+      },
+      {
+        title: "你最怕？",
+        options: [
+          { key: "A", label: "没酒" },
+          { key: "B", label: "没人" },
+          { key: "C", label: "没感觉" }
+        ]
+      },
+      {
+        title: "今晚目标？",
+        options: [
+          { key: "A", label: "上头" },
+          { key: "B", label: "出片" },
+          { key: "C", label: "认识人" }
+        ]
+      }
+    ];
+
+    const results = {
+      DRINKER: {
+        name: "酒鬼型玩家",
+        en: "DRINKER",
+        copy: "你来这里不是为了热场，你本人就是热场。"
+      },
+      DANCER: {
+        name: "舞王型玩家",
+        en: "DANCER",
+        copy: "音乐一响，你就自动进入状态。"
+      },
+      SOCIAL: {
+        name: "社牛型玩家",
+        en: "SOCIAL",
+        copy: "一个人进场，不代表一个人离开。"
+      },
+      GAMBLER: {
+        name: "赌徒型玩家",
+        en: "GAMBLER",
+        copy: "你不是做选择，你是在赌今晚更刺激。"
+      },
+      HUNTER: {
+        name: "猎人型玩家",
+        en: "HUNTER",
+        copy: "你在找目标，找机会，找今晚值得出手的时刻。"
+      },
+      CHILL: {
+        name: "摆烂型玩家",
+        en: "CHILL",
+        copy: "你看起来随便，但你很懂舒服。"
+      }
+    };
+
+    let current = 0;
+    let answers = [];
+
+    function renderProgress() {
+      const progress = document.getElementById("progress");
+      progress.innerHTML = "";
+      for (let i = 0; i < questions.length; i++) {
+        const bar = document.createElement("div");
+        bar.className = "bar" + (i === current ? " active" : "");
+        progress.appendChild(bar);
+      }
+    }
+
+    function renderQuestion() {
+      renderProgress();
+      const q = questions[current];
+      document.getElementById("questionText").textContent = q.title;
+      const wrap = document.getElementById("optionsWrap");
+      wrap.innerHTML = "";
+      q.options.forEach(opt => {
+        const btn = document.createElement("button");
+        btn.className = "option";
+        btn.textContent = opt.label;
+        btn.onclick = () => choose(opt.key);
+        wrap.appendChild(btn);
+      });
+    }
+
+    function choose(key) {
+      answers.push(key);
+      current++;
+      if (current >= questions.length) {
+        showResult();
+      } else {
+        renderQuestion();
+      }
+    }
+
+    function getResult() {
+      const count = { A: 0, B: 0, C: 0 };
+      answers.forEach(k => count[k]++);
+      if (count.A >= 2) return results.DRINKER;
+      if (count.B >= 2) return results.DANCER;
+      if (count.C >= 2) return results.SOCIAL;
+
+      const pattern = answers.join("");
+      if (["ABC", "ACB", "BAC"].includes(pattern)) return results.GAMBLER;
+      if (["BCA", "CAB"].includes(pattern)) return results.HUNTER;
+      return results.CHILL;
+    }
+
+    function startTest() {
+      current = 0;
+      answers = [];
+      document.getElementById("startView").classList.add("hidden");
+      document.getElementById("resultView").classList.add("hidden");
+      document.getElementById("questionView").classList.remove("hidden");
+      renderQuestion();
+    }
+
+    function showResult() {
+      const result = getResult();
+      document.getElementById("questionView").classList.add("hidden");
+      document.getElementById("resultView").classList.remove("hidden");
+      document.getElementById("resultName").textContent = result.name;
+      document.getElementById("resultEn").textContent = result.en;
+      document.getElementById("resultCopy").textContent = result.copy;
+    }
+
+    function restartTest() {
+      document.getElementById("startView").classList.remove("hidden");
+      document.getElementById("questionView").classList.add("hidden");
+      document.getElementById("resultView").classList.add("hidden");
+      current = 0;
+      answers = [];
+    }
+  </script>
+</body>
+</html>
